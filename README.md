@@ -1,82 +1,202 @@
-# VFI shootout
+<div align="center">
 
-This is a midpoint image-quality shootout for the direct Framegen v7s WebGPU
-runtime. It is not an extension product gate: it does not exercise Sharpness,
-the presentation canvas, cadence, dropped frames, VRAM use, or temporal
-stability.
+<img src="docs/media/logo.svg" width="112" alt="Framegen">
 
-## Inputs
+# Framegen
 
-Obtain Middlebury and SNU-FILM from their official providers and place only the
-licensed local evaluation files at the paths in scenes.json. Dataset files and
-generated results live under .bench and are intentionally not committed. Every
-run records the SHA-256 and size of each input, ground-truth image, runtime,
-weight file, manifest, harness, and runner.
+**Smooth video right in your browser.**<br>
+Framegen adds new frames between the real ones, so 24 fps video plays at 60, 120 or even 240 fps.<br>
+It all runs on your own graphics card. No servers, no accounts, nothing leaves your computer.
 
-The PyTorch reference runner imports code from the repositories passed through
---rife-root and --ifrnet-root. Those imports execute third-party Python. Use
-only repositories and checkpoints that you trust. Both repositories must be
-clean Git checkouts with readable commits. The runner rejects dirty or non-Git
-sources, verifies the exact imported model files, and records their hashes plus
-the hashes of every imported Python source under each repository and the exact
-checkpoint hashes. This proves local identity; it does not certify
-that a repository or checkpoint is an official release.
+<br>
 
-## WebGPU runs
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Install-10D98A?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=121418)](https://chromewebstore.google.com/detail/framegen-frame-interpolat/hpdpcjakhclhljfdkpjolonjlopbdhfk)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-Install-10D98A?style=for-the-badge&logo=firefoxbrowser&logoColor=white&labelColor=121418)](https://addons.mozilla.org/firefox/addon/framegen-frame-interpolation/)
 
-The launcher uses the pinned Playwright package, installed-Chrome channel, and
-headed mode from tools/webgpu_bench_manifest.json. `npx` may fetch that exact
-package version on first use. The launcher has no hard-coded host paths, binds
-its allowlisted file server only to 127.0.0.1, and removes its temporary browser
-session even after launch or page errors. The host still needs the contract's
-Chrome channel with WebGPU enabled.
+[![Version](https://img.shields.io/chrome-web-store/v/hpdpcjakhclhljfdkpjolonjlopbdhfk?style=flat-square&label=version&labelColor=121418&color=2B3335)](https://chromewebstore.google.com/detail/framegen-frame-interpolat/hpdpcjakhclhljfdkpjolonjlopbdhfk)
+[![License](https://img.shields.io/badge/code-MIT-2B3335?style=flat-square&labelColor=121418)](LICENSE)
+[![Built on FlyHigh](https://img.shields.io/badge/built_on-FlyHigh_engine-2B3335?style=flat-square&labelColor=121418)](https://github.com/getflyhigh/flyhigh-engine)
+[![Ko-fi](https://img.shields.io/badge/support-Ko--fi-2B3335?style=flat-square&labelColor=121418)](https://ko-fi.com/monzikxd)
 
-    node tools/run_webgpu_shootout.mjs --res 480 --repetitions 5
-    node tools/run_webgpu_shootout.mjs --res 720 --repetitions 5
+<br>
 
-Each command prints its unique output directory. A raw timing value is one
-page-reported median of five synchronized prepPair + runT(0.5) calls. The runner
-retains all repeated page medians and reports median, p95, standard deviation,
-and coefficient of variation. It deliberately marks a single-revision run as
-insufficient for a comparative performance claim. Adapter identity, enabled
-WebGPU features, relevant device limits, browser version, and host identity are
-recorded and must remain stable across all scenes. Browser APIs may not expose
-the installed GPU driver version, which remains a recorded limitation.
+<a href="https://github.com/MONZikWasTaken/Framegen/releases/download/v1.0.0/framegen-live-demo.mp4">
+  <img src="docs/media/hero.gif" width="880" alt="15 fps source vs Framegen x4 interpolation, side by side">
+</a>
 
-## Reference run
+<sub>An older Framegen version on YouTube, with the compare slider.
+<a href="https://github.com/MONZikWasTaken/Framegen/releases/download/v1.0.0/framegen-live-demo.mp4">Watch the full 50-second video</a>.
+Footage: Sintel © Blender Foundation (CC BY).</sub>
 
-    python tools/run_vfi_references.py --rife-root <trusted-practical-rife-repository> --rife-checkpoint <trusted-rife-checkpoint> --ifrnet-root <trusted-ifrnet-repository> --ifrnet-checkpoint <trusted-ifrnet-checkpoint>
+[What it does](#what-it-does) / [Install](#install) / [How to use](#how-to-use) / [Picture modes](#picture-modes) /
+[FAQ](#faq) / [Translate](#translate-framegen) / [Development](#development) /
+[Support](#support-the-project)
 
-Practical-RIFE defaults to CPU and IFRNet defaults to the best available
-PyTorch device. Their raw timings are descriptive per method only. Do not rank
-their throughput against each other or against WebGPU when devices, frameworks,
-precision, or preprocessing differ. Explicit --rife-device and
---ifrnet-device options are available when equivalent local conditions are
-possible.
+</div>
 
-The Practical-RIFE checkpoint must be exactly
-`<rife-root>/train_log/flownet.pkl`. Inputs are converted from decoded RGB to
-the canonical Practical-RIFE BGR tensor order, and its output is converted back
-to RGB for scoring. IFRNet uses the published SNU-FILM evaluation preprocessing:
-RGB tensors, divisor-20 replicate padding, and `scale_factor=0.8`. These
-contracts are pinned in manifest.json and copied into every reference run.
+## What it does
 
-## Quality report
+- Makes 2 to 6 times more frames on almost any video: films, shows, sports, anime, screen recordings. Works on YouTube
+  and most other sites.
+- **Auto** makes as many frames as your graphics card and screen can handle, and backs off when the card can't keep
+  up.
+- **Animation mode** is for anime and cartoons. A drawing there often stays on screen for 2 or 3 frames; Framegen
+  notices that and keeps it sharp instead of smearing it into the next drawing.
+- **Match display** and **Custom FPS** give you frames at exactly your monitor's refresh rate, or any rate you pick.
+- **Compare slider**: the original on the left, Framegen on the right.
+- **Private**: everything happens on your graphics card. Nothing is collected.
 
-Pass the three exact run directories printed by the launchers:
+Under the hood is the [FlyHigh engine](https://github.com/getflyhigh/flyhigh-engine) with its FlyHighFG2 network
+(0.77 M parameters). Built-in graphics get the lighter FlyHighFG2s (0.25 M), and so do slower cards in Chrome and
+Edge.
 
-    python tools/report_vfi_shootout.py --framegen-480 <framegen-480-run> --framegen-720 <framegen-720-run> --reference <reference-run>
+## Install
 
-The reporter refuses missing, modified, or dataset-mismatched artifacts. It
-also refuses to combine 480p and 720p Framegen runs unless their runtime,
-weights, harness, runner, manifest, browser, host, adapter, enabled features,
-and device limits match exactly. It reports RGB PSNR, an explicitly named local
-11x11 box-window luma SSIM-like
-score, and luma gradient-magnitude MAE. It does not combine or rank timing data
-and does not claim a quality pass without an explicit baseline and acceptance
-thresholds. Exact image matches use a finite PSNR cap of 99 dB.
+- **Chrome / Edge**: [Chrome Web Store](https://chromewebstore.google.com/detail/framegen-frame-interpolat/hpdpcjakhclhljfdkpjolonjlopbdhfk)
+- **Firefox**: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/framegen-frame-interpolation/)
 
-## Non-GPU checks
+> [!NOTE]
+> You need Chrome or Edge 121+ (Windows, Linux, Mac with Apple Silicon) or Firefox 142+ on Windows, and a graphics
+> card with WebGPU. Cards without `shader-f16` still work, just slower, and the picture is the same. Upscaling needs
+> `shader-f16`.
 
-    node --test tools/run_webgpu_shootout.test.mjs
-    python -m unittest tools/test_vfi_shootout_tools.py
+<details>
+<summary><b>Install by hand</b></summary>
+<br>
+
+Get the zip for your browser from the [latest release](https://github.com/MONZikWasTaken/Framegen/releases/latest).
+
+- **Chrome / Edge**: unzip `framegen-chrome.zip`, open `chrome://extensions` (or `edge://extensions`), turn on
+  **Developer mode**, click **Load unpacked** and pick the unzipped folder.
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick
+  `framegen-firefox.zip`.
+
+</details>
+
+## How to use
+
+1. Open a video and move the mouse over it. An **FG** button shows up on the left edge of the player.
+2. Click it. The button turns green, an fps counter appears, and Framegen is on. Click again to turn it off.
+3. The two buttons below FG open the **Picture** panel (looks, sharpness, upscaling, HDR) and the quick settings.
+   Everything else is on the full settings page: click **Advanced settings** there or in the extension's menu.
+
+### Settings
+
+| Setting | What it does |
+|---|---|
+| **Output rate** | How many frames to make. `Auto` picks what your card and screen can handle, and you can set a cap. `Match display` follows your monitor's refresh rate, `Custom FPS` uses the rate you type in, `2x` to `6x` multiply the video's own fps. **Limit to display refresh rate** (on by default) never goes above what your screen can show. **Motion-adaptive Auto** (on by default) makes fewer frames in fast scenes, where mistakes would show |
+| **Quality** | The resolution the network works at. `Balanced` is what it was made for. Higher costs more GPU time and rarely looks better. In Chrome and Edge, on `Balanced` with videos over 960 px, the engine uses a more precise mode when the card has time for it |
+| **Animation mode** | On by default. For anime and cartoons up to 30 fps: a drawing that stays on screen for a few frames stays sharp instead of melting into the next one. Also makes Repeating-pattern repair stronger |
+| **Anime cadence smoothing** | Experimental, off by default, needs Animation mode. The picture slides smoothly from drawing to drawing instead of stepping. Every frame you see is generated, so big jumps can look softer. Adds one video frame of delay |
+| **Repeating-pattern repair** | Off by default. Takes a second look at fences, railings and window grids, which can double up when the camera pans |
+| **Subtitle protection** | On by default. Parts of the picture that stay still, like burnt-in subtitles or a channel logo, are copied from the original so they don't drift with the picture behind them |
+| **Sharper edges** | On by default. Slightly sharper new frames (bicubic sampling) |
+| **[Picture mode](#picture-modes)** | A color and sharpness look on top of the video: Cinema, Cinema Home, Noir, Vivid, Sports, Detail Boost. `Original` leaves the video as it is |
+| **Upscale** | Neural 2x upscaling when the player is bigger than the video |
+| **Compare** | A slider with the original on one side and Framegen on the other |
+
+You can save as many setups as you like as profiles on the full settings page.
+
+> [!TIP]
+> Try it first on something shot at 24 fps, like a film scene with a slow camera pan or an anime opening. On a 60 Hz
+> screen that's 24 → 60 fps; on a 144 to 240 Hz screen it's a lot more.
+
+## Picture modes
+
+<img src="docs/media/picture-modes/banner.webp" alt="The same butterfly photo in seven picture modes: Original, Cinema, Cinema Home, Noir, Vivid, Sports and Detail Boost">
+
+<details>
+<summary><b>About this picture</b></summary>
+<br>
+
+Color and sharpness looks you can put on top of any video. The effects here are a bit stronger than in the player, so
+the difference is easy to see.
+
+Photo: [Monarch butterfly on a zinnia](https://commons.wikimedia.org/wiki/File:Monarch_Butterfly_(20210717-FPAC-PJK-2022).jpg)
+by Preston Keres, USDA/FPAC (public domain).
+
+</details>
+
+## FAQ
+
+<details>
+<summary><b>The FG button doesn't show up</b></summary>
+<br>
+
+Start the video first. On some sites the button only appears when the mouse is right over the video.
+
+</details>
+
+<details>
+<summary><b>Does it work on Netflix or Crunchyroll?</b></summary>
+<br>
+
+No. These sites use copy protection (DRM), and the browser only gives extensions black frames there. YouTube and most
+other sites work.
+
+</details>
+
+<details>
+<summary><b>The fps counter is lower than what I picked</b></summary>
+<br>
+
+Your graphics card can't make that many frames. Lower the Quality setting to give it more room.
+
+</details>
+
+<details>
+<summary><b>It says the site blocks WebAssembly</b></summary>
+<br>
+
+A few sites (Reddit, for example) have a security setting that Chrome applies to extensions too, so Framegen can't
+start there. Firefox is fine.
+
+</details>
+
+<details>
+<summary><b>Does it send any data?</b></summary>
+<br>
+
+No. No server, no tracking, no analytics. All the code is here, you can check.
+
+</details>
+
+## Translate Framegen
+
+Framegen speaks English, Русский, 日本語 and 简体中文. It picks your browser's language, and you can switch it in the
+settings. Want your language too? It's one file.
+
+1. Copy [`extension/_locales/en/messages.json`](extension/_locales/en/messages.json) into a new folder named after
+   your language, like `_locales/de/` or `_locales/pt_BR/`.
+2. Translate the text in each `"message"`. Leave the rest as it is, including `{fps}` and `{name}`.
+3. Send it as a pull request, or attach the file to a [new issue](https://github.com/MONZikWasTaken/Framegen/issues/new)
+   and I'll add it.
+
+<sub>Sending a pull request? Also add your language to `LANGUAGES` in [i18n.js](extension/src/i18n.js).</sub>
+
+## Development
+
+```pwsh
+node --test tools/*.test.mjs                        # run the tests
+pwsh tools/build_extension.ps1                      # check the files, build the Chrome and Firefox zips
+pwsh tools/build_extension.ps1 -EngineRepo <path>   # same, with a fresh engine from FlyHigh
+```
+
+The `extension/` folder loads as is with **Load unpacked**. How the extension uses the engine:
+[docs/architecture.md](docs/architecture.md).
+
+The old engine still lives in `web/rt` and on npm as [`framegen`](https://www.npmjs.com/package/framegen)
+([packages/rt](packages/rt)), with notes in [docs/TECHNICAL.md](docs/TECHNICAL.md). For new projects, use the
+[FlyHigh engine](https://github.com/getflyhigh/flyhigh-engine) directly.
+
+## Support the project
+
+Framegen is made by one person with one mid-range graphics card. It's free and will stay free. The networks are
+trained on rented cloud GPUs that I pay for myself. If Framegen made your videos smoother, you can help here:
+
+[![Support on Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-10D98A?style=for-the-badge&logo=kofi&logoColor=white&labelColor=121418)](https://ko-fi.com/monzikxd)
+
+## License
+
+Code: **MIT** ([LICENSE](LICENSE)). FlyHighFG2 and FlyHighFG2s weights: [CC BY-NC 4.0](extension/engine/WEIGHTS_LICENSE.md).
+The old engine's weights: for personal and research use ([WEIGHTS_LICENSE.md](WEIGHTS_LICENSE.md)).
